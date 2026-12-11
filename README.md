@@ -29,6 +29,20 @@ GOOS=windows GOARCH=amd64 go build -o stream.exe .
 dotnet build windows/StreamVideosPlayer/StreamVideosPlayer.csproj -c Release
 ```
 
+## Selected Merged PRs
+
+**PR:** [`venfriti/home-library#2`](https://github.com/venfriti/home-library/pull/2) — Remove unreachable statement after blocking `select {}` in foreground `serve` CLI handler
+- **Root Cause:** Enabling `GOOS=windows go vet ./...` caught unreachable code at `main.go:12181`, where `_ = srv` appeared after an unconditional blocking `select {}` in `case "serve"`.
+- **Integration Point:** Replaced `srv := startServer()` + trailing `_ = srv` directly in `main()`'s foreground CLI branch (`_ = startServer()`) rather than suppressing `go vet`'s `unreachable` analyzer in CI.
+- **Blast Radius:** Audited the Windows SCM service path (`runAsService`), HTTP/WebDAV handlers, R2 HLS pipeline, and native clients; change is isolated to foreground `stream serve` startup with identical blocking behavior.
+- **Verification:** Passes `Go Server (vet & Windows build)` (`go mod verify`, `GOOS=windows go vet`, `go build`, `go test -c`) and `Windows WPF Client (.NET 10 build)` in GitHub Actions on `master`.
+
+**PR:** [`venfriti/home-library#1`](https://github.com/venfriti/home-library/pull/1) — Add cross-OS Go/WPF GitHub Actions CI pipeline and surface architecture docs
+- **Root Cause:** The multi-runtime monorepo lacked automated merge gates catching Windows-specific Go API regressions (`golang.org/x/sys/windows/svc`), module checksum drift, or `.NET 10` WPF build breaks before merging to `master`.
+- **Integration Point:** Added `.github/workflows/ci.yml` splitting `GOOS=windows` Go vet/build onto fast `ubuntu-latest` runners while dedicating `windows-latest` to the `net10.0-windows` WPF Release build with Go and NuGet caching.
+- **Blast Radius:** Zero runtime edits to `main.go`, `windows/`, or `androidtv/`; runs with least-privilege `contents: read` permissions.
+- **Verification:** Both jobs (`Go Server` and `Windows WPF Client`) run automatically on every push and pull request and are enforced via `master` branch protection.
+
 ## Running it
 
 ```
