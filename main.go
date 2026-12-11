@@ -12175,10 +12175,9 @@ func main() {
 	case "serve":
 		mustLoadConfig()
 		logger.Printf("stream serving on :%d", cfg.Port)
-		srv := startServer()
+		_ = startServer()
 		// Block until interrupt
 		select {}
-		_ = srv
 	case "send":
 		cmdSend(os.Args[2:])
 	default:
