@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-server:
+    name: Go Server (vet & Windows build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify Go module checksums
+        run: go mod verify
+
+      - name: Vet Go server (Windows target)
+        env:
+          GOOS: windows
+          GOARCH: amd64
+        run: go vet ./...
+
+      - name: Build Go server binary (Windows target)
+        env:
+          GOOS: windows
+          GOARCH: amd64
+        run: go build -o /tmp/stream.exe .
+
+      - name: Compile Go tests (Windows target)
+        env:
+          GOOS: windows
+          GOARCH: amd64
+        run: go test -c -o /tmp/stream.test.exe .
+
+  windows-client:
+    name: Windows WPF Client (.NET 10 build)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('windows/StreamVideosPlayer/StreamVideosPlayer.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restore Windows player
+        run: dotnet restore windows/StreamVideosPlayer/StreamVideosPlayer.csproj
+
+      - name: Build Windows player (Release)
+        run: dotnet build windows/StreamVideosPlayer/StreamVideosPlayer.csproj -c Release --no-restore

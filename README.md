@@ -1,6 +1,8 @@
 # stream-videos
 
-A personal video streaming server: one Go binary, running as a Windows
+[![CI](https://github.com/venfriti/home-library/actions/workflows/ci.yml/badge.svg)](https://github.com/venfriti/home-library/actions/workflows/ci.yml)
+
+A personal video streaming server and native client monorepo: one Go binary, running as a Windows
 service, serving a local media library (LAN, direct-play, never transcoded)
 and a cloud library (Cloudflare R2, HLS-transcoded via ffmpeg) behind a
 single-user login. Everything — server, HTML/CSS/JS, templates — lives in
@@ -8,7 +10,24 @@ single-user login. Everything — server, HTML/CSS/JS, templates — lives in
 
 ![Movie detail page](docs/screenshots/detail-preview.jpg)
 
-There is also a native Windows client — see [windows/README.md](windows/README.md).
+## Architecture
+
+| Component | Stack | Role |
+|---|---|---|
+| [`main.go`](main.go) | Go 1.25 (Windows SCM service) | Direct-play HTTP range & WebDAV LAN server, Cloudflare R2 HLS transcoding, TMDB/LLM metadata cache, ffmpeg audio/subtitle track enforcement, PGS OCR |
+| [`windows/`](windows/README.md) | C# / .NET 10 WPF + libVLC | Native desktop player bypassing browser `<video>` codec limits (AC3/EAC3/DTS/TrueHD/FLAC) with DPAPI-encrypted credential storage |
+| [`androidtv/`](androidtv/) | Kotlin / Jetpack Compose | Native Android TV client sharing `/api/progress`, playlists, and server discovery |
+
+## Build & Verification
+
+```bash
+# Go server static analysis and Windows binary build (works cross-platform)
+GOOS=windows GOARCH=amd64 go vet ./...
+GOOS=windows GOARCH=amd64 go build -o stream.exe .
+
+# Native Windows WPF player (requires .NET 10 SDK on Windows)
+dotnet build windows/StreamVideosPlayer/StreamVideosPlayer.csproj -c Release
+```
 
 ## Running it
 
